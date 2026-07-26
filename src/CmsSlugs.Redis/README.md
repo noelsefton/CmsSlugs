@@ -5,7 +5,8 @@ Redis storage provider for [CmsSlugs](https://github.com/noelsefton/cmsslugs): a
 pointing at one content item without scanning.
 
 Install it alongside a CMS adapter (e.g. `CmsSlugs.Optimizely.Cms12`); it replaces the core's
-in-memory store. Register **one** storage provider — this or `CmsSlugs.MsSql`, not both.
+in-memory store. Register exactly **one** storage provider. (A SQL Server provider,
+`CmsSlugs.MsSql`, exists in the repository but is not yet published.)
 
 ```bash
 dotnet add package CmsSlugs.Redis

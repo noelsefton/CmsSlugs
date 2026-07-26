@@ -6,12 +6,12 @@ instead of an Optimizely Find query on the hot path. See
 
 ## Packages
 
-| Package | Role | Target |
-| --- | --- | --- |
-| `CmsSlugs` | Core: `SlugEntry`, `ISlugStore`, key normalization, in-memory store | netstandard2.0 |
-| `CmsSlugs.Optimizely.Cms12` | Optimizely CMS 12 adapter: source contract, id codec, event module (+ boot scan), rebuild job, resolver | net6.0 |
-| `CmsSlugs.MsSql` | Durable `ISlugStore` over SQL Server (Data as a JSON column) | netstandard2.0 |
-| `CmsSlugs.Redis` | Durable `ISlugStore` over Redis (hash per slug) | netstandard2.0 |
+| Package | Role | Target | Published |
+| --- | --- | --- | --- |
+| `CmsSlugs` | Core: `SlugEntry`, `ISlugStore`, key normalization, in-memory store | netstandard2.0 | ✅ |
+| `CmsSlugs.Optimizely.Cms12` | Optimizely CMS 12 adapter: source contract, id codec, event module (+ boot scan), rebuild job, resolver | net6.0 | ✅ |
+| `CmsSlugs.Redis` | Durable `ISlugStore` over Redis (hash per slug) | netstandard2.0 | ✅ |
+| `CmsSlugs.MsSql` | Durable `ISlugStore` over SQL Server (Data as a JSON column) | netstandard2.0 | not yet |
 
 Also in the solution, but never packed:
 
@@ -25,7 +25,7 @@ nobody installs it directly.
 
 ```bash
 dotnet add package CmsSlugs.Optimizely.Cms12
-dotnet add package CmsSlugs.Redis   # or CmsSlugs.MsSql; with neither, the index stays in-memory
+dotnet add package CmsSlugs.Redis          # optional; without a store the index stays in-memory
 ```
 
 Dependency rule: every adapter and provider references **core only**. A CMS adapter never

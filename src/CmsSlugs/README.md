@@ -22,9 +22,10 @@ adapter, e.g. `CmsSlugs.Optimizely.Cms12`. It is `netstandard2.0` and knows noth
 ## Choosing a store
 
 With no storage provider installed you get `InMemorySlugStore`. Install
-[`CmsSlugs.MsSql`](https://www.nuget.org/packages/CmsSlugs.MsSql) or
 [`CmsSlugs.Redis`](https://www.nuget.org/packages/CmsSlugs.Redis) and call its
-`AddCmsSlugs*` extension to swap in a durable one — the provider replaces the `ISlugStore`
+`AddCmsSlugsRedis(...)` extension to swap in a durable one — the provider replaces the `ISlugStore`
 registration, so register exactly one.
+
+A SQL Server provider (`CmsSlugs.MsSql`) exists in the repository but is not yet published.
 
 Full setup and examples: <https://github.com/noelsefton/cmsslugs>.

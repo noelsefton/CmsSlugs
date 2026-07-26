@@ -8,11 +8,21 @@ dotnet add package CmsSlugs.Optimizely.Cms12
 ```
 
 This is the package you install. `CmsSlugs` (core) comes with it. Optionally add
-[`CmsSlugs.MsSql`](https://www.nuget.org/packages/CmsSlugs.MsSql) or
-[`CmsSlugs.Redis`](https://www.nuget.org/packages/CmsSlugs.Redis) for a durable index; with neither,
-the index lives in memory and is rebuilt by a boot scan on every start.
+[`CmsSlugs.Redis`](https://www.nuget.org/packages/CmsSlugs.Redis) for a durable index; without it,
+the index lives in memory and is rebuilt by a boot scan on every start. A SQL Server provider
+(`CmsSlugs.MsSql`) exists in the repository but is not yet published.
 
-Targets `net6.0` (CMS 12). CMS 11 is not supported by this package.
+## Requirements
+
+- **.NET 6+** — this package targets `net6.0`. CMS 11 is not supported.
+- **Optimizely CMS 12** (`EPiServer.CMS.Core` 12.x).
+- **The Optimizely NuGet feed.** `EPiServer.CMS.Core` is not published to nuget.org, so restoring
+  this package needs Optimizely's feed configured alongside it — as any Optimizely solution
+  already will have:
+
+  ```bash
+  dotnet nuget add source https://api.nuget.optimizely.com/v3/index.json -n optimizely
+  ```
 
 ## 1. Implement `ISlugSource`
 
