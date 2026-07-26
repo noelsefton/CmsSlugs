@@ -2,13 +2,6 @@ using StackExchange.Redis;
 
 namespace CmsSlugs.Redis;
 
-/// <summary>Options for <see cref="RedisSlugStore"/>.</summary>
-public sealed class RedisSlugStoreOptions
-{
-    /// <summary>Key namespace prefix for all CmsSlugs keys.</summary>
-    public string KeyPrefix { get; set; } = "slug:";
-}
-
 /// <summary>
 /// Durable <see cref="ISlugStore"/> backed by Redis: a hash per slug. The reserved
 /// <c>contentId</c> field carries the identity; the remaining fields are the Data dictionary.

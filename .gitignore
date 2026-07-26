@@ -19,6 +19,8 @@ publish/
 # --- NuGet ---
 *.nupkg
 *.snupkg
+# dotnet pack output (PackageOutputPath in src/Directory.Build.props)
+artifacts/
 # Restored packages folder (we use PackageReference)
 packages/
 # Keep packages.config if you have one; ignore the restored content only

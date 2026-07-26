@@ -3,13 +3,6 @@ using Microsoft.Data.SqlClient;
 
 namespace CmsSlugs.MsSql;
 
-/// <summary>Options for <see cref="SqlServerSlugStore"/>.</summary>
-public sealed class SqlServerSlugStoreOptions
-{
-    public string ConnectionString { get; set; } = string.Empty;
-    public string TableName { get; set; } = "dbo.CmsSlugsEntries";
-}
-
 /// <summary>
 /// Durable <see cref="ISlugStore"/> over SQL Server. One row per (Culture, Slug); Data is a JSON
 /// column round-tripped whole. Resolve is a single indexed select.

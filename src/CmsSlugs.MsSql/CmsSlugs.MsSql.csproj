@@ -4,6 +4,7 @@
     <!-- netstandard2.0 so it is consumable by CMS 11 (.NET Framework) and CMS 12 (.NET 6+). -->
     <TargetFramework>netstandard2.0</TargetFramework>
     <PackageId>CmsSlugs.MsSql</PackageId>
+    <Title>CmsSlugs — SQL Server store</Title>
     <Description>SQL Server storage provider for CmsSlugs: a durable ISlugStore backed by a single table with Data as a JSON column.</Description>
     <PackageTags>slug;sqlserver;mssql;routing;index;storage</PackageTags>
   </PropertyGroup>
@@ -20,7 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="schema.sql" Pack="true" PackagePath="contentFiles\any\any\schema.sql" />
+    <!-- Package root as well as contentFiles: a <None> item does not emit the <contentFiles> nuspec
+         metadata a PackageReference consumer would need, so the root copy is what makes the script
+         findable when someone opens the package. -->
+    <None Include="schema.sql" Pack="true" PackagePath="\;contentFiles\any\any\schema.sql" />
   </ItemGroup>
 
 </Project>

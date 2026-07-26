@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Optimizely CMS 12 runs on .NET 6+. One package per CMS major: a CMS 11 (net472) adapter,
+         if ever needed, ships separately as CmsSlugs.Optimizely.Cms11 from this same source tree,
+         which is why the ASP.NET Core-only code under Dev/ keeps its #if NET6_0_OR_GREATER guards. -->
+    <TargetFramework>net6.0</TargetFramework>
+    <PackageId>CmsSlugs.Optimizely.Cms12</PackageId>
+    <Title>CmsSlugs — Optimizely CMS 12 adapter</Title>
+    <Description>Optimizely (EPiServer) CMS 12 adapter for CmsSlugs: slug source contract, content-id codec, content-event module with boot scan, rebuild scheduled job and resolver.</Description>
+    <PackageTags>slug;optimizely;episerver;cms12;routing;index</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CmsSlugs\CmsSlugs.csproj" />
+    <!-- IServiceCollection + TryAdd for AddCmsSlugs(). EPiServer.CMS.Core does not surface these at
+         compile time, so reference them directly. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="6.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="6.0.0" />
+  </ItemGroup>
+
+  <!-- Restore requires the Optimizely NuGet feed (see ../NuGet.config). -->
+  <ItemGroup>
+    <PackageReference Include="EPiServer.CMS.Core" Version="[12.0.3,13.0.0)" />
+    <!-- Endpoint diagnostics extension (MapCmsSlugsDiagnostics) is ASP.NET Core only. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

@@ -19,8 +19,14 @@ public sealed class InMemorySlugStore : ISlugStore
             new(StringComparer.Ordinal);
     }
 
+    private readonly ISlugWarningSink _warnings;
+
     private volatile State _state = new();
     private volatile bool _isReady;
+
+    /// <summary>Warnings are dropped unless a sink is supplied (the adapter registers one).</summary>
+    public InMemorySlugStore(ISlugWarningSink? warnings = null)
+        => _warnings = warnings ?? NullSlugWarningSink.Instance;
 
     public bool IsReady => _isReady;
 
@@ -37,7 +43,7 @@ public sealed class InMemorySlugStore : ISlugStore
     public void Set(SlugEntry entry)
     {
         if (entry is null) throw new ArgumentNullException(nameof(entry));
-        SetInternal(_state, entry, logCollision: true);
+        SetInternal(_state, entry, _warnings);
     }
 
     public void RemoveByContent(string contentId)
@@ -52,7 +58,7 @@ public sealed class InMemorySlugStore : ISlugStore
 
         var fresh = new State();
         foreach (var entry in entries)
-            SetInternal(fresh, entry, logCollision: false);
+            SetInternal(fresh, entry, warnings: null);
 
         // Publish the new state atomically; readers see either the old or the new, never a mix.
         _state = fresh;
@@ -68,7 +74,9 @@ public sealed class InMemorySlugStore : ISlugStore
         }
     }
 
-    private static void SetInternal(State state, SlugEntry entry, bool logCollision)
+    // A null sink means "don't report collisions" — used while building a detached state in
+    // Rebuild, where the source is expected to contain duplicates and reporting each is noise.
+    private static void SetInternal(State state, SlugEntry entry, ISlugWarningSink? warnings)
     {
         var key = SlugKey.Compose(entry.Slug, entry.Culture);
 
@@ -78,8 +86,8 @@ public sealed class InMemorySlugStore : ISlugStore
             !string.Equals(existing.ContentId, entry.ContentId, StringComparison.Ordinal))
         {
             DetachKeyFromOwner(state, existing.ContentId, key);
-            if (logCollision)
-                CmsSlugsLog.CollisionLastWriteWins(key, existing.ContentId, entry.ContentId);
+            warnings?.Warn(
+                $"CmsSlugs collision on key '{key}': '{existing.ContentId}' overwritten by '{entry.ContentId}' (last write wins).");
         }
 
         state.Forward[key] = entry;

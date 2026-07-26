@@ -81,22 +81,22 @@ public class InMemorySlugStoreTests
     [Fact]
     public void Collision_last_write_wins_and_is_logged()
     {
-        var warnings = new List<string>();
-        CmsSlugsLog.OnWarning = warnings.Add;
-        try
-        {
-            var store = new InMemorySlugStore();
-            store.Set(Entry("dup", "1|"));
-            store.Set(Entry("dup", "2|"));   // same slug+culture, different content
+        var warnings = new RecordingWarningSink();
+        var store = new InMemorySlugStore(warnings);
 
-            store.TryResolve("dup", "en", out var entry).ShouldBeTrue();
-            entry!.ContentId.ShouldBe("2|");
-            warnings.ShouldNotBeEmpty();
-        }
-        finally
-        {
-            CmsSlugsLog.OnWarning = null;
-        }
+        store.Set(Entry("dup", "1|"));
+        store.Set(Entry("dup", "2|"));   // same slug+culture, different content
+
+        store.TryResolve("dup", "en", out var entry).ShouldBeTrue();
+        entry!.ContentId.ShouldBe("2|");
+        warnings.Messages.ShouldNotBeEmpty();
+    }
+
+    private sealed class RecordingWarningSink : ISlugWarningSink
+    {
+        public List<string> Messages { get; } = new();
+
+        public void Warn(string message) => Messages.Add(message);
     }
 
     [Fact]

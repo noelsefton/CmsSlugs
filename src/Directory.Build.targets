@@ -1,0 +1,17 @@
+<Project>
+
+  <!-- Imported at the *bottom* of every project, unlike Directory.Build.props, so a project that
+       sets IsPackable=false itself is honoured here. Each packable project only has to drop a
+       README.md next to its csproj; the icon is shared by all of them. -->
+
+  <PropertyGroup Condition="'$(IsPackable)' != 'false'">
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)\README.md')">README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' != 'false'">
+    <None Include="$(MSBuildThisFileDirectory)..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" Condition="Exists('$(MSBuildProjectDirectory)\README.md')" />
+  </ItemGroup>
+
+</Project>
