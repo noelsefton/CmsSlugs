@@ -75,3 +75,4 @@ secrets.json
 *.tmp
 tmp/
 temp/
+docs/

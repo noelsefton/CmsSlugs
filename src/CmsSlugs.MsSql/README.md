@@ -41,4 +41,8 @@ adapter's **"Rebuild Slug Index"** scheduled job once after the first deploy to 
 content events keep it current from then on. Until it holds entries, the store reports
 `IsReady = false` and your router should fall through to its existing routing.
 
+Note that indexed lookups (`store[i]`, used only by diagnostics) page via `OFFSET`/`FETCH` on
+`(Culture, Slug)` — one query per access, not the hot path (`TryResolve` is a single indexed select
+and is unaffected).
+
 Full setup and examples: <https://github.com/noelsefton/cmsslugs>.

@@ -1,8 +1,36 @@
 # CmsSlugs
 
 A NuGet package family that resolves `(slug, culture) -> content` from a fast in-memory map,
-for use on the hot path of a CMS `IPartialRouter`. See
-[`docs/cmsSlugs-Specification.md`](docs/cmsSlugs-Specification.md) for the full design.
+for use on the hot path of a CMS `IPartialRouter`. Built for Optimizely CMS 12 + Commerce,
+designed CMS-neutral at the core so other CMSs and storage backends can plug in — but
+deliberately concrete and readable, not a generic index engine.
+
+## How it works
+
+- **Core** (`CmsSlugs`) defines the index unit (`SlugEntry`: slug + culture + a neutral string
+  `ContentId` + optional string-only `Data`) and the store contract (`ISlugStore`), and ships one
+  shared key normalizer (trim, strip leading/trailing `/`, lower-case invariant, composed as
+  `"{culture}|{slug}"`) so every store's reads and writes agree. `ContentId` is a plain string, not
+  a CMS type or a generic `TId` — a CMS adapter encodes its own identity into it at the edge (e.g.
+  the Optimizely adapter uses `"{contentLinkId}|{providerName}"`), so core never depends on a CMS
+  package.
+- The default `InMemorySlugStore` keeps a forward map (`key -> SlugEntry`) plus a reverse map
+  (`contentId -> keys`), so `RemoveByContent` clears exactly one content's slugs without touching
+  another content that has since reclaimed a key (collision-safe). `Rebuild` swaps the whole state
+  atomically — build fresh, publish the reference — so readers never observe a half-built index. It
+  reports `RequiresBootScan = true`: it is empty on every start, so a CMS adapter populates it at
+  boot.
+- **CMS adapters** (e.g. `CmsSlugs.Optimizely.Cms12`) bridge a CMS to core: you implement
+  `ISlugSource` to supply slugs from your content, the adapter's content-event module keeps the
+  index incremental as editors publish/move/delete, a scheduled job does full rebuilds, and a
+  resolver wraps `ISlugStore` for your `IPartialRouter`.
+- **Storage providers** (`CmsSlugs.MsSql`, `CmsSlugs.Redis`) are alternative durable `ISlugStore`
+  implementations for scale beyond a single process — install at most one. With none installed,
+  slugs live in the core's in-memory store and are rebuilt from scratch on every start.
+
+Every adapter and provider references **core only**: a CMS adapter never references a storage
+provider and vice versa, so the two axes — where slugs come from, where the index lives — combine
+freely. See each package's own README (linked below) for its full API surface.
 
 ## Packages
 
@@ -126,6 +154,12 @@ public sealed class SlugPartialRouter : IPartialRouter<StartPage, CatalogContent
 
 In CMS 12 the DI registration of `IPartialRouter` is the complete registration —
 `PartialRouteHandler` receives every registered router.
+
+**Gotcha:** `IPartialRouter` only runs once content routing has matched a real content node and
+left a remaining path — a bare `/{slug}` directly under the start page matches no child content,
+so partial routing is never reached for it. See
+[`CmsSlugs.Optimizely.Cms12`'s README](src/CmsSlugs.Optimizely.Cms12/README.md#routing-bare-root-level-slugs)
+for the fix.
 
 For a durable store, run the **"Rebuild Slug Index"** scheduled job once after deploy to seed it.
 Create the SQL table from [`src/CmsSlugs.MsSql/schema.sql`](src/CmsSlugs.MsSql/schema.sql).
