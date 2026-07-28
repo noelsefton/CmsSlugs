@@ -1,7 +1,7 @@
 # CmsSlugs
 
-A NuGet package family that resolves `(slug, culture) -> content` from a fast in-memory map
-instead of an Optimizely Find query on the hot path. See
+A NuGet package family that resolves `(slug, culture) -> content` from a fast in-memory map,
+for use on the hot path of a CMS `IPartialRouter`. See
 [`docs/cmsSlugs-Specification.md`](docs/cmsSlugs-Specification.md) for the full design.
 
 ## Packages

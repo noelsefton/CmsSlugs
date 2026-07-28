@@ -18,4 +18,16 @@ public sealed class SlugIndexOptions
     /// A sensible practical ceiling for a single SQL Server is ~16–32.
     /// </summary>
     public int MaxDegreeOfParallelism { get; set; } = 0;
+
+    /// <summary>
+    /// Whether the in-memory store's boot scan runs automatically at startup (default
+    /// <c>true</c>). Set to <c>false</c> to skip it — e.g. on a dev machine with a large
+    /// catalog, where scanning the whole catalog on every start makes the site slow to
+    /// become responsive. While disabled the index stays empty (<see cref="ISlugResolver.IsReady"/>
+    /// false, so the router falls through to its existing routing) until you run the
+    /// "Rebuild Slug Index" scheduled job, or content events populate individual entries as
+    /// they publish. Only affects stores where <see cref="ISlugStore.RequiresBootScan"/> is
+    /// true; durable stores are never boot-scanned.
+    /// </summary>
+    public bool BootScanOnStartup { get; set; } = true;
 }

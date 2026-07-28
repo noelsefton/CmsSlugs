@@ -8,7 +8,7 @@ namespace CmsSlugs.Optimizely.Cms12;
 /// </summary>
 public interface ISlugResolver
 {
-    /// <summary>False during the boot window / empty durable store — caller should fall back to Find.</summary>
+    /// <summary>False during the boot window / empty durable store — caller should fall through to its existing routing.</summary>
     bool IsReady { get; }
 
     /// <summary>Resolve (slug, culture) to a content reference plus data. Miss =&gt; false.</summary>

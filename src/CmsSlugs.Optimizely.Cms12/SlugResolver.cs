@@ -29,7 +29,7 @@ public sealed class SlugResolver : ISlugResolver
 
     public SlugResolver(ISlugStore store) => _store = store;
 
-    /// <summary>False during the boot window / empty durable store — caller should fall back to Find.</summary>
+    /// <summary>False during the boot window / empty durable store — caller should fall through to its existing routing.</summary>
     public bool IsReady => _store.IsReady;
 
     /// <summary>Resolve (slug, culture) to a content reference plus data. Miss =&gt; false.</summary>

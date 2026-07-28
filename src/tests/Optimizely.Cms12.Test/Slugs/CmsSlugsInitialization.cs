@@ -22,6 +22,7 @@ public sealed class CmsSlugsInitialization : IConfigurableModule
         var services = context.Services;
 
         services.AddCmsSlugs();                                  // resolver + default in-memory store
+        // services.ConfigureCmsSlugs(o => o.BootScanOnStartup = false); // skip the boot scan (slow on a laptop-sized catalog)
         services.AddSingleton<ISlugSource, CatalogSlugSource>(); // rebuild from real catalog content
         services.AddSingleton<IPartialRouter, SlugPartialRouter>();
 

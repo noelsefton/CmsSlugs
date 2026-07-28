@@ -13,8 +13,9 @@ namespace CmsSlugs.Optimizely.Cms12;
 /// Subscribes to <see cref="IContentEvents"/> and, on each change, removes the content's existing
 /// slugs then re-sets whatever the source now produces. An empty source result (e.g. unpublished)
 /// leaves the content removed. The startup boot scan that the spec assigns to an IHostedService
-/// lives here instead, behind <see cref="ISlugStore.RequiresBootScan"/>, so a single code path
-/// covers both CMS 11 (no generic host) and CMS 12. The scan itself is deferred to
+/// lives here instead, behind <see cref="ISlugStore.RequiresBootScan"/> and
+/// <see cref="SlugIndexOptions.BootScanOnStartup"/>, so a single code path covers both CMS 11
+/// (no generic host) and CMS 12. The scan itself is deferred to
 /// <see cref="InitializationEngine.InitComplete"/>: content providers registered by other init
 /// modules (e.g. Commerce's catalog provider) may not exist yet while modules are still
 /// initializing, and scanning through them any earlier fails.
@@ -53,8 +54,10 @@ public sealed class SlugIndexEventModule : IInitializableModule
         // The in-memory store is empty every start: populate it off the startup thread. Deferred to
         // InitComplete because other init modules (Commerce in particular) register content
         // providers the scan reads through; scanning here would race them. Initialize can re-run if
-        // the engine retries after another module's failure, hence the queued flag.
-        if (_store.RequiresBootScan && !_bootScanQueued)
+        // the engine retries after another module's failure, hence the queued flag. Skipped
+        // entirely when SlugIndexOptions.BootScanOnStartup is false — the index then stays empty
+        // until the "Rebuild Slug Index" job runs.
+        if (_store.RequiresBootScan && _options.BootScanOnStartup && !_bootScanQueued)
         {
             _bootScanQueued = true;
             context.InitComplete += OnInitComplete;
@@ -89,7 +92,7 @@ public sealed class SlugIndexEventModule : IInitializableModule
             }
             catch (Exception ex)
             {
-                Log.Error("CmsSlugs boot scan failed; resolver stays not-ready and the router falls back to Find.", ex);
+                Log.Error("CmsSlugs boot scan failed; resolver stays not-ready and the router falls through to its existing routing.", ex);
             }
         });
     }

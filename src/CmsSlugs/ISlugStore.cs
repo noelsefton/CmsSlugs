@@ -7,7 +7,7 @@ namespace CmsSlugs;
 /// </summary>
 public interface ISlugStore
 {
-    /// <summary>False =&gt; the router should fall back to Find (boot window / empty durable store).</summary>
+    /// <summary>False =&gt; the router should fall through to its existing routing (boot window / empty durable store).</summary>
     bool IsReady { get; }
 
     /// <summary>Number of (slug, culture) entries currently held.</summary>

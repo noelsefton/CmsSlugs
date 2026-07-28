@@ -1,7 +1,7 @@
 # CmsSlugs.Optimizely.Cms12
 
 Optimizely (EPiServer) **CMS 12** adapter for [CmsSlugs](https://github.com/noelsefton/cmsslugs).
-Resolves `(slug, culture) -> content` from a fast index instead of a Find query on the hot path.
+Resolves `(slug, culture) -> content` from a fast index on the hot path.
 
 ```bash
 dotnet add package CmsSlugs.Optimizely.Cms12
@@ -104,7 +104,11 @@ receives every registered router.
 ## Keeping the index current
 
 - **Content events** update the index incrementally as editors publish, move or delete.
-- **Boot scan** repopulates the in-memory store at startup.
+- **Boot scan** repopulates the in-memory store at startup. Set
+  `services.ConfigureCmsSlugs(o => o.BootScanOnStartup = false)` to skip it — useful on a dev
+  machine with a large catalog, where scanning it on every start makes the site slow to come up.
+  With it off, the index stays empty until you run **"Rebuild Slug Index"** or content events
+  populate individual entries.
 - **"Rebuild Slug Index" scheduled job** does a full rebuild. Run it once after deploying with a
   durable store, since a durable store is not boot-scanned.
 

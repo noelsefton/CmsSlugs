@@ -8,8 +8,8 @@ using Website.Test.Models.Pages;
 namespace Website.Test.Slugs;
 
 /// <summary>
-/// CMS 12 partial router that resolves a slug via CmsSlugs instead of a Find query. Falls through
-/// (null) during the boot window or on an index miss, so behaviour degrades to a plain 404.
+/// CMS 12 partial router that resolves a slug via CmsSlugs. Falls through (null) during the boot
+/// window or on an index miss, so behaviour degrades to a plain 404.
 /// </summary>
 public sealed class SlugPartialRouter : IPartialRouter<StartPage, CatalogContentBase>
 {
