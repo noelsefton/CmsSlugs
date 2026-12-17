@@ -1,3 +1,4 @@
+using EPiServer.Logging;
 using EPiServer.PlugIn;
 using EPiServer.Scheduler;
 using Microsoft.Extensions.Options;
@@ -15,6 +16,11 @@ namespace CmsSlugs.Optimizely.Cms12;
     GUID = "7E2D1F4A-3C90-4B6E-9A1D-5F0C7B2E8A11")]
 public sealed class RebuildSlugIndexJob : ScheduledJobBase
 {
+    private static readonly ILogger Log = LogManager.GetLogger(typeof(RebuildSlugIndexJob));
+
+    // How often the job's status message is updated with progress.
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(5);
+
     private readonly ISlugIndexBuilder _builder;
     private readonly ISlugStore _store;
     private readonly ISlugSource _source;
@@ -32,14 +38,34 @@ public sealed class RebuildSlugIndexJob : ScheduledJobBase
         IsStoppable = true;
     }
 
-    public override void Stop() => _stopRequested = true;
+    private void ReportProgress()
+    {
+        var total = _diagnostics.Total;
+        OnStatusChanged(total > 0
+            ? $"Read {_diagnostics.Processed:N0} of {total:N0} items ({_diagnostics.Processed * 100.0 / total:0.#}%)."
+            : "Listing the items to index...");
+    }
+
+    public override void Stop()
+    {
+        _stopRequested = true;
+        Log.Information("CmsSlugs \"Rebuild Slug Index\" job: stop requested.");
+    }
 
     public override string Execute()
     {
         _stopRequested = false;
+        Log.Information("CmsSlugs \"Rebuild Slug Index\" job started.");
 
-        _builder.Rebuild(_store, _source, _diagnostics, _options, stopRequested: () => _stopRequested);
+        // Show progress in the scheduled job's status while the rebuild runs.
+        using (new Timer(_ => ReportProgress(), null, ProgressInterval, ProgressInterval))
+        {
+            _builder.Rebuild(_store, _source, _diagnostics, _options, stopRequested: () => _stopRequested);
+        }
+
         var count = _diagnostics.LastBuildEntryCount ?? _store.Count;
+
+        Log.Information($"CmsSlugs \"Rebuild Slug Index\" job finished: {count:N0} entries, stopped early: {_stopRequested}.");
 
         return _stopRequested
             ? $"Stop requested. Index rebuilt with {count:N0} entries before stopping."

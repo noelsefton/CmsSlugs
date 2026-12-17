@@ -7,8 +7,9 @@ namespace CmsSlugs.Optimizely.Cms12;
 public sealed class SlugIndexOptions
 {
     /// <summary>
-    /// Worker threads used to fan the per-item reads of a full build.
-    /// 0 (default) means one per logical processor (<see cref="System.Environment.ProcessorCount"/>).
+    /// Worker threads used to fan the per-item reads of a full build run by the "Rebuild Slug Index"
+    /// job. 0 (default) means one per logical processor (<see cref="System.Environment.ProcessorCount"/>).
+    /// The startup boot scan uses <see cref="BootScanMaxDegreeOfParallelism"/> instead.
     ///
     /// Guidance: catalog reads are I/O-bound (SQL / cache), so threads spend time waiting — a value
     /// ABOVE the core count usually helps. Start at 0 (auto); if the box and database have headroom,
@@ -30,4 +31,20 @@ public sealed class SlugIndexOptions
     /// true; durable stores are never boot-scanned.
     /// </summary>
     public bool BootScanOnStartup { get; set; } = true;
+
+    /// <summary>
+    /// Worker threads used by the startup boot scan. 0 (default) means a quarter of the logical
+    /// processors, at least one. Deliberately lower than <see cref="MaxDegreeOfParallelism"/>: the
+    /// boot scan runs while the site is starting and serving its first requests, so it should
+    /// leave the database and CPU to them. Workers are dedicated below-normal-priority threads,
+    /// never thread-pool threads, so the scan cannot starve request handling of threads.
+    /// </summary>
+    public int BootScanMaxDegreeOfParallelism { get; set; } = 0;
+
+    /// <summary>
+    /// How long to wait after initialization completes before the boot scan starts (default
+    /// zero). A short delay lets the site warm up and answer its first requests before the scan
+    /// begins competing for the database. The index stays not-ready until the scan finishes.
+    /// </summary>
+    public TimeSpan BootScanDelay { get; set; } = TimeSpan.Zero;
 }

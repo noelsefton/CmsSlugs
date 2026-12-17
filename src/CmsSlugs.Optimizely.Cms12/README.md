@@ -104,12 +104,27 @@ over the bound values regardless of call order.
 `SlugIndexOptions`:
 
 - **`MaxDegreeOfParallelism`** (default `0` = one worker per logical processor) — worker threads
-  fanning the per-item reads of a full build. Catalog reads are usually I/O-bound, so a value above
-  the core count often helps; keep it under your SQL connection-pool limit if reads hit a database.
+  fanning the per-item reads of a full build run by the **"Rebuild Slug Index"** job. Catalog reads
+  are usually I/O-bound, so a value above the core count often helps; keep it under your SQL
+  connection-pool limit if reads hit a database.
 - **`BootScanOnStartup`** (default `true`) — whether the in-memory store's boot scan runs
   automatically at startup. Set `false` to skip it (e.g. a large catalog on a dev laptop, where
   scanning it on every start makes the site slow to come up); the index then stays empty until you
   run **"Rebuild Slug Index"** or content events populate individual entries.
+- **`BootScanMaxDegreeOfParallelism`** (default `0` = a quarter of the logical processors, at
+  least one) — worker threads for the startup boot scan. Lower than the job's on purpose: the boot
+  scan runs while the site is starting and serving its first requests.
+- **`BootScanDelay`** (default zero) — how long to wait after initialization completes before the
+  boot scan starts, so the site can warm up first. The index stays not-ready until the scan ends.
+
+Builds never use the shared thread pool: the boot scan runs on its own thread, and every build's
+workers are dedicated below-normal-priority threads, so a long build cannot starve request handling
+of threads.
+
+A store that implements `IIncrementalRebuildSlugStore` (the Redis store does) is written to in
+batches every 10 seconds as items are read, so a rebuild that is stopped or interrupted keeps
+everything up to its last batch, and the next run tops it up. Content that no longer exists is removed only when a run reads every item. Other
+stores receive one atomic `Rebuild` at the end.
 
 ## 3. Route
 

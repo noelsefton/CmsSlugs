@@ -8,7 +8,7 @@ namespace CmsSlugs.Redis;
 /// An index set tracks all slug keys (for Count / readiness) and a reverse set per content backs
 /// <see cref="RemoveByContent"/> without scanning.
 /// </summary>
-public sealed class RedisSlugStore : ISlugStore
+public sealed class RedisSlugStore : IIncrementalRebuildSlugStore
 {
     private const string ContentIdField = "contentId";
 
@@ -168,6 +168,151 @@ public sealed class RedisSlugStore : ISlugStore
         Task.WaitAll(loadTasks.ToArray());
 
         _hasData = forward.Count > 0;
+    }
+
+    public void ReplaceContent(ISet<string> contentIds, IReadOnlyCollection<SlugEntry> entries)
+    {
+        if (contentIds is null)
+        {
+            throw new ArgumentNullException(nameof(contentIds));
+        }
+
+        if (entries is null)
+        {
+            throw new ArgumentNullException(nameof(entries));
+        }
+
+        // The batch's end state per slug key, last write wins (matching Rebuild).
+        var forward = new Dictionary<string, SlugEntry>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            var c = SlugKey.NormalizeCulture(entry.Culture);
+            var s = SlugKey.NormalizeSlug(entry.Slug);
+            forward[SlugRedisKey(c, s).ToString()!] = entry;
+        }
+
+        // One pipelined read: each content's current slug keys, and the current owner of every key
+        // about to be written (a key taken over from content outside the batch must be detached).
+        var read = _db.CreateBatch();
+        var currentKeys = new List<(string ContentId, Task<RedisValue[]> Keys)>(contentIds.Count);
+        foreach (var contentId in contentIds)
+        {
+            currentKeys.Add((contentId, read.SetMembersAsync(ReverseKey(contentId))));
+        }
+        var currentOwners = new List<(string Key, Task<RedisValue> Owner)>(forward.Count);
+        foreach (var key in forward.Keys)
+        {
+            currentOwners.Add((key, read.HashGetAsync(key, ContentIdField)));
+        }
+        read.Execute();
+        Task.WaitAll(currentKeys.Select(x => (Task)x.Keys).Concat(currentOwners.Select(x => (Task)x.Owner)).ToArray());
+
+        // One pipelined write, sent in order: clear the batch's contents, detach taken-over keys, then
+        // write the new entries.
+        var write = _db.CreateBatch();
+        var writes = new List<Task>();
+
+        foreach (var (contentId, keys) in currentKeys)
+        {
+            foreach (var k in keys.Result)
+            {
+                writes.Add(write.KeyDeleteAsync((string)k!));
+            }
+
+            if (keys.Result.Length > 0)
+            {
+                writes.Add(write.SetRemoveAsync(_indexKey, keys.Result));
+            }
+
+            writes.Add(write.KeyDeleteAsync(ReverseKey(contentId)));
+        }
+
+        foreach (var (key, owner) in currentOwners)
+        {
+            var ownerId = owner.Result;
+            if (ownerId.HasValue && !contentIds.Contains(ownerId.ToString()) && ownerId.ToString() != forward[key].ContentId)
+            {
+                writes.Add(write.SetRemoveAsync(ReverseKey(ownerId.ToString()), key));
+            }
+        }
+
+        foreach (var kv in forward)
+        {
+            RedisKey key = kv.Key;
+            writes.Add(write.KeyDeleteAsync(key)); // replace wholesale; no stale fields
+            writes.Add(write.HashSetAsync(key, BuildHash(kv.Value)));
+            writes.Add(write.SetAddAsync(_indexKey, kv.Key));
+            writes.Add(write.SetAddAsync(ReverseKey(kv.Value.ContentId), kv.Key));
+        }
+
+        write.Execute();
+        Task.WaitAll(writes.ToArray());
+
+        _hasData = forward.Count > 0 || _db.SetLength(_indexKey) > 0;
+    }
+
+    public long RemoveContentNotIn(ISet<string> contentIds)
+    {
+        if (contentIds is null)
+        {
+            throw new ArgumentNullException(nameof(contentIds));
+        }
+
+        var keys = _db.SetMembers(_indexKey);
+        if (keys.Length == 0)
+        {
+            return 0;
+        }
+
+        // Read every slug key's owner in one pipelined batch rather than a round-trip per key.
+        var read = _db.CreateBatch();
+        var owners = new List<Task<RedisValue>>(keys.Length);
+        foreach (var k in keys)
+        {
+            owners.Add(read.HashGetAsync((string)k!, ContentIdField));
+        }
+        read.Execute();
+        Task.WaitAll(owners.ToArray());
+
+        var staleKeys = new List<RedisValue>();
+        var staleOwners = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < keys.Length; i++)
+        {
+            var owner = owners[i].Result;
+
+            // A key with no owner is orphaned; one whose owner wasn't seen belongs to removed content.
+            if (!owner.HasValue || !contentIds.Contains(owner.ToString()))
+            {
+                staleKeys.Add(keys[i]);
+
+                if (owner.HasValue)
+                {
+                    staleOwners.Add(owner.ToString());
+                }
+            }
+        }
+
+        if (staleKeys.Count == 0)
+        {
+            return 0;
+        }
+
+        var remove = _db.CreateBatch();
+        var removals = new List<Task>(staleKeys.Count + staleOwners.Count + 1);
+        foreach (var k in staleKeys)
+        {
+            removals.Add(remove.KeyDeleteAsync((string)k!));
+        }
+        foreach (var owner in staleOwners)
+        {
+            removals.Add(remove.KeyDeleteAsync(ReverseKey(owner)));
+        }
+        removals.Add(remove.SetRemoveAsync(_indexKey, staleKeys.ToArray()));
+        remove.Execute();
+        Task.WaitAll(removals.ToArray());
+
+        _hasData = _db.SetLength(_indexKey) > 0;
+        return staleKeys.Count;
     }
 
     public SlugEntry? this[long index]
